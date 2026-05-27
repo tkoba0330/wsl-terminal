@@ -1,0 +1,102 @@
+<ui:FluentWindow x:Class="WslDevTools.App.Views.DestroyDistroDialog"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 mc:Ignorable="d"
+                 Title="Destroy distro"
+                 Icon="pack://application:,,,/Resources/app.ico"
+                 Height="500"
+                 Width="620"
+                 ResizeMode="NoResize"
+                 ShowInTaskbar="False"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="None"
+                 WindowStartupLocation="CenterOwner">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Destroy distro" />
+
+        <Grid Grid.Row="1" Margin="28,16,28,24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />  <!-- 警告ヘッダ -->
+                <RowDefinition Height="Auto" />  <!-- 削除内容 -->
+                <RowDefinition Height="*"    />  <!-- spacer -->
+                <RowDefinition Height="Auto" />  <!-- typed name 確認 -->
+                <RowDefinition Height="Auto" />  <!-- buttons -->
+            </Grid.RowDefinitions>
+
+            <!-- 警告ヘッダ: 赤背景 + 大きめ文字 -->
+            <Border Grid.Row="0"
+                    Background="#33D13438"
+                    BorderBrush="#D13438"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="16,12">
+                <StackPanel>
+                    <TextBlock Text="⚠ 警告: 取り消せない破壊的操作です"
+                               FontSize="20"
+                               FontWeight="SemiBold"
+                               Foreground="#D13438" />
+                    <TextBlock Margin="0,6,0,0"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Opacity="0.9"
+                               Text="このボタンは選択された distro を完全に破棄します。後から元に戻すことはできません。" />
+                </StackPanel>
+            </Border>
+
+            <!-- 削除内容の説明 -->
+            <StackPanel Grid.Row="1" Margin="0,16,0,0">
+                <TextBlock Text="実行される操作:" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <TextBlock TextWrapping="Wrap" Opacity="0.9" LineHeight="20">
+                    <Run Text="• " /><Run Text="wsl --unregister " /><Run x:Name="OpDistroName1" FontWeight="SemiBold" /><Run Text=" (vhdx ごと WSL から削除)" /><LineBreak/>
+                    <Run Text="• " /><Run Text="C:\wsl\" /><Run x:Name="OpDistroName2" FontWeight="SemiBold" /><Run Text="\ ディレクトリの完全削除" /><LineBreak/>
+                    <Run Text="• " /><Run Text="distros.config.psd1 から entry を削除" /><LineBreak/>
+                    <Run Text="• " /><Run Text=".port-allocations.json から該当 distro の払い出しを解放" /><LineBreak/>
+                    <Run Text="" /><Run Text="(hosts エントリは distro が停止していれば次の Sync で自動的に消えます)" FontStyle="Italic" Foreground="#888" />
+                </TextBlock>
+            </StackPanel>
+
+            <!-- typed name 確認 -->
+            <StackPanel Grid.Row="3" Margin="0,16,0,0">
+                <TextBlock TextWrapping="Wrap">
+                    <Run Text="削除を承認するため、下のテキストボックスに distro 名 " />
+                    <Run x:Name="ExpectedNameDisplay" FontWeight="Bold" Foreground="#D13438" />
+                    <Run Text=" を入力してください。" />
+                </TextBlock>
+                <ui:TextBox x:Name="TypedNameBox"
+                            Margin="0,8,0,0"
+                            FontFamily="Consolas, Cascadia Code"
+                            PlaceholderText="distro 名"
+                            TextChanged="TypedNameBox_TextChanged" />
+                <TextBlock x:Name="MismatchHint"
+                           Margin="0,4,0,0"
+                           FontSize="11"
+                           Foreground="#D13438"
+                           Visibility="Collapsed"
+                           Text="名前が一致していません。" />
+            </StackPanel>
+
+            <!-- ボタン -->
+            <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <ui:Button Margin="0,0,8,0"
+                           Appearance="Secondary"
+                           Content="Cancel"
+                           IsCancel="True"
+                           Click="CancelButton_Click" />
+                <ui:Button x:Name="DestroyButton"
+                           Appearance="Danger"
+                           Icon="{ui:SymbolIcon Symbol=Delete24}"
+                           Content="Destroy"
+                           IsEnabled="False"
+                           Click="DestroyButton_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

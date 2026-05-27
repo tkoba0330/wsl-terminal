@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WslDevTools.App/WslDevTools.App.csproj" />
+    <Project Path="src/WslDevTools.Broker/WslDevTools.Broker.csproj" />
+    <Project Path="src/WslDevTools.Contracts/WslDevTools.Contracts.csproj" />
+    <Project Path="src/WslDevTools.Core/WslDevTools.Core.csproj" />
+  </Folder>
+</Solution>

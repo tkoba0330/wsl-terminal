@@ -1,0 +1,264 @@
+#!/usr/bin/env bash
+# wsldev-port: WSL Dev Tools のポート払い出しを Windows ホストに依頼する。
+#
+# Usage:
+#   wsldev-port [--env-key KEY] <purpose> <preferred-port>
+#   wsldev-port -h | --help
+#
+# 仕組み:
+#   distro は WSL2 NAT で同 network namespace を共有しているため、port を素直に
+#   bind すると衝突する。ホスト側 PowerShell スクリプト Allocate-Port.ps1 が
+#   .port-allocations.json で集中管理し、衝突回避済みの値を返す。
+#   --env-key 指定時は ~/.config/wsldev/ports.env の該当 KEY 行も idempotent に更新する。
+set -euo pipefail
+
+show_help() {
+    cat <<'EOF'
+wsldev-port — WSL distro 内から Windows ホストにポート払い出しを依頼する CLI
+
+書式:
+  wsldev-port [--env-key KEY] <purpose> <preferred-port>
+  wsldev-port -h | --help
+
+引数:
+  <purpose>         ポートの用途名 (例: vite, api, db, web)
+                    同じ distro 内では (purpose) ごとに 1 つの実ポートが永続化される
+  <preferred-port>  希望ポート番号 (1-65535)
+                    他 distro が同じ番号を使っていなければそのまま採用される
+
+オプション:
+  --env-key KEY     払い出したポートを ~/.config/wsldev/ports.env に
+                    "KEY=<actual>" として書き込む (idempotent)
+                    - 既存行があれば値を置換、無ければ末尾に追記
+                    - 親ディレクトリが無ければ自動生成
+                    - 改行は LF / BOM なし / 排他ロック付き
+                    - KEY は ^[A-Za-z_][A-Za-z0-9_]*$ にマッチする必要がある
+  -h, --help        この help を表示して終了
+
+出力:
+  標準出力に 1 行で割り当てられた実ポート番号 (改行 LF)
+    - 希望が空いている場合         例: 5173 -> 5173
+    - 他 distro が確保済みの場合   例: 5173 -> 5174 (+1, +2 ... と最大 100 までずらす)
+    - 同じ (distro, purpose) の再要求は常に同じ値を返す (idempotent)
+
+終了コード:
+  0  成功 (標準出力にポート番号)、または --help 表示
+  1  Allocate-Port.ps1 から不正な値が返った / 範囲外
+  2  引数エラー (purpose / preferred-port 不足、--env-key 値不正、未知オプション)
+
+例:
+  # 単発: stdout に 5173 (衝突時は 5174 など)
+  wsldev-port vite 5173
+
+  # 環境変数として注入
+  export VITE_PORT=$(wsldev-port vite 5173)
+  npm run dev -- --port "$VITE_PORT" --host 0.0.0.0
+
+  # ports.env を 1 コマンドで生成 / 更新 (推奨)
+  wsldev-port --env-key VITE_PORT vite 5173
+  wsldev-port --env-key API_PORT  api  8000
+  cat ~/.config/wsldev/ports.env
+  #   VITE_PORT=5173
+  #   API_PORT=8000
+
+  # ~/.bashrc で auto-source されていれば、新 shell で即 echo できる
+  echo "$VITE_PORT"   # 5173
+
+  # 複数まとめて bulk 生成 (env-key を使わない手動パターン)
+  mkdir -p ~/.config/wsldev
+  {
+    echo "VITE_PORT=$(wsldev-port vite 5173)"
+    echo "API_PORT=$(wsldev-port  api  8000)"
+  } > ~/.config/wsldev/ports.env
+
+注意:
+  - dev server / API サーバは 0.0.0.0 で listen すること (127.0.0.1 only だと
+    Windows ホストのブラウザから http://<distro>:<port> でアクセスできない)
+  - 払い出された port は WSL2 の同一 VM 内で global に占有される
+    (distro 名前空間が分離されないため、host ブラウザから直接 IPv4 で届く)
+  - --env-key で同時複数シェルから書き込むと race するため flock で直列化している
+
+仕組み:
+  WSL2 distro はすべて同じ Hyper-V utility VM 上で動作し、network namespace を
+  共有している。複数 distro で同じポートを bind すると衝突するため、本コマンドは
+  Windows ホストの PowerShell スクリプト
+    C:\wsl\scripts\Allocate-Port.ps1
+  に問い合わせ、distro x purpose を key にした集中管理 JSON
+    C:\wsl\scripts\.port-allocations.json
+  で衝突回避済みのポート番号を取得して返す。
+
+関連ドキュメント:
+  ~/.claude/skills/wsl-ports.md       Claude Code 向け使い方ガイド
+  C:\wsl\docs\port-allocation.md      設計全体像 (Mermaid 図解付き)
+
+ホスト側の関連コマンド (Windows PowerShell):
+  Show-PortAllocations.ps1            現在の払い出し一覧を表示
+  Release-Ports.ps1 -Distro <name>    該当 distro の払い出しを解放
+  Repair-DistroPortTooling.ps1        既存 distro へ wsldev-port を再配置
+EOF
+}
+
+show_short_usage() {
+    cat >&2 <<'EOF'
+Usage: wsldev-port [--env-key KEY] <purpose> <preferred-port>
+       wsldev-port -h | --help
+EOF
+}
+
+# --- 引数解析 ---------------------------------------------------------------
+
+env_key=""
+positional=()
+
+if [ $# -eq 0 ]; then
+    show_short_usage
+    echo "詳しくは: wsldev-port --help" >&2
+    exit 2
+fi
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help)
+            show_help
+            exit 0
+            ;;
+        --env-key)
+            if [ $# -lt 2 ]; then
+                echo "wsldev-port: --env-key には KEY 名が必要です" >&2
+                show_short_usage
+                exit 2
+            fi
+            env_key="$2"
+            shift 2
+            ;;
+        --env-key=*)
+            env_key="${1#--env-key=}"
+            shift
+            ;;
+        --)
+            shift
+            while [ $# -gt 0 ]; do
+                positional+=("$1")
+                shift
+            done
+            ;;
+        -*)
+            echo "wsldev-port: 未知のオプション '$1'" >&2
+            show_short_usage
+            echo "詳しくは: wsldev-port --help" >&2
+            exit 2
+            ;;
+        *)
+            positional+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [ "${#positional[@]}" -ne 2 ]; then
+    echo "wsldev-port: 引数の数が不正です (purpose と preferred-port の 2 個必要、${#positional[@]} 個受け取りました)" >&2
+    show_short_usage
+    echo "詳しくは: wsldev-port --help" >&2
+    exit 2
+fi
+
+purpose="${positional[0]}"
+preferred="${positional[1]}"
+
+# --env-key の値を validate
+if [ -n "$env_key" ]; then
+    if ! [[ "$env_key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        echo "wsldev-port: --env-key '$env_key' は環境変数名として不正です (^[A-Za-z_][A-Za-z0-9_]*$ にマッチする必要があります)" >&2
+        exit 2
+    fi
+fi
+
+# --- ポート払い出し ---------------------------------------------------------
+
+# distro 名は hostname。/etc/wsl.conf の [network] hostname=... で揃えてある。
+distro="$(hostname)"
+
+# powershell.exe の場所を解決。通常は WSL interop の appendWindowsPath=true で
+# PATH 経由で見つかるが、Claude Code の Bash tool など PATH が絞られた環境では
+# command -v が空を返すので、Windows の既定インストールパスにフォールバックする。
+ps_exe="$(command -v powershell.exe 2>/dev/null || true)"
+if [ -z "$ps_exe" ]; then
+    for candidate in \
+        /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe \
+        /mnt/c/Windows/SysWOW64/WindowsPowerShell/v1.0/powershell.exe; do
+        if [ -x "$candidate" ]; then
+            ps_exe="$candidate"
+            break
+        fi
+    done
+fi
+if [ -z "$ps_exe" ]; then
+    echo "wsldev-port: powershell.exe が見つかりません (PATH にも /mnt/c/Windows/System32/WindowsPowerShell/v1.0/ にも無い)" >&2
+    echo "  /etc/wsl.conf の [interop] appendWindowsPath=true を確認してください" >&2
+    exit 1
+fi
+
+# powershell.exe を WSL interop 経由で叩く。出力は CRLF + 末尾 BOM 等の余計な
+# bytes が混じる可能性があるため、LF 化し最後の 1 行だけを採用。
+#
+# Allocate-Port.ps1 の Windows パスは「__WSLDEV_HOST_ALLOC_SCRIPT__」プレースホルダ
+# を install 時 (init-distro.sh / Repair-DistroPortTooling.ps1) に sed で置換する。
+# 置換されていなければ legacy 規約 (C:\wsl\scripts\Allocate-Port.ps1) を使う。
+alloc_script='__WSLDEV_HOST_ALLOC_SCRIPT__'
+if [ "$alloc_script" = "__WSLDEV_HOST_ALLOC_SCRIPT__" ]; then
+    alloc_script='C:\wsl\scripts\Allocate-Port.ps1'
+fi
+port=$("$ps_exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+        -File "$alloc_script" \
+        -Distro "$distro" -Purpose "$purpose" -Preferred "$preferred" \
+        | tr -d '\r' | sed -e 's/^\xef\xbb\xbf//' | tail -n 1)
+
+# 数値検証 (PowerShell の警告等が混じった場合の早期失敗)
+if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+    echo "wsldev-port: invalid port '$port' from Allocate-Port.ps1" >&2
+    exit 1
+fi
+
+# --- ports.env idempotent 更新 (--env-key 指定時のみ) -----------------------
+
+if [ -n "$env_key" ]; then
+    env_dir="$HOME/.config/wsldev"
+    env_file="$env_dir/ports.env"
+    lock_file="$env_dir/ports.env.lock"
+
+    mkdir -p "$env_dir"
+    : > "$lock_file" 2>/dev/null || true
+    [ -f "$lock_file" ] || touch "$lock_file"
+
+    # flock で直列化 (同 distro 内の複数シェルからの同時書き込みを防ぐ)
+    (
+        flock -x 9
+
+        # ports.env が無ければ空ファイルを作る
+        [ -f "$env_file" ] || : > "$env_file"
+
+        tmp_file="${env_file}.tmp.$$"
+        awk -v key="$env_key" -v val="$port" '
+            BEGIN { found = 0 }
+            {
+                # KEY=... 行に一致したら置換、それ以外はそのまま出力
+                if (index($0, key "=") == 1) {
+                    if (!found) {
+                        print key "=" val
+                        found = 1
+                    }
+                    # 同じ KEY が複数行ある場合、2 個目以降は捨てる
+                } else {
+                    print $0
+                }
+            }
+            END {
+                if (!found) print key "=" val
+            }
+        ' "$env_file" > "$tmp_file"
+
+        mv "$tmp_file" "$env_file"
+    ) 9>"$lock_file"
+fi
+
+printf '%s\n' "$port"

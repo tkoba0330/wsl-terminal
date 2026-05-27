@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\WslDevTools.Contracts\WslDevTools.Contracts.csproj" />
+    <ProjectReference Include="..\WslDevTools.Core\WslDevTools.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- 管理者権限を要求するマニフェスト。これにより Process.Start({ Verb = "runas" })
+         で UAC ダイアログが出て昇格起動される。 -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 社内日本語環境専用配布のためサテライト言語を ja のみに限定 (App と同じ方針) -->
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>

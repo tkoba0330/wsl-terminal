@@ -1,0 +1,52 @@
+<ui:FluentWindow x:Class="WslDevTools.App.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:local="clr-namespace:WslDevTools.App"
+                 xmlns:views="clr-namespace:WslDevTools.App.Views"
+                 mc:Ignorable="d"
+                 Title="WSL Dev Tools"
+                 Icon="pack://application:,,,/Resources/app.ico"
+                 Height="600"
+                 Width="1200"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="None"
+                 WindowCornerPreference="Default"
+                 WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="WSL Dev Tools" />
+
+        <ui:NavigationView Grid.Row="1"
+                           x:Name="Nav"
+                           PaneDisplayMode="Left"
+                           OpenPaneLength="180"
+                           IsBackButtonVisible="Collapsed">
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem Content="Distros"
+                                       TargetPageType="{x:Type views:DistrosPage}"
+                                       Icon="{ui:SymbolIcon Symbol=Desktop24}" />
+                <ui:NavigationViewItem Content="Ports"
+                                       TargetPageType="{x:Type views:PortsPage}"
+                                       Icon="{ui:SymbolIcon Symbol=PlugConnected24}" />
+                <ui:NavigationViewItem Content="GitHub"
+                                       TargetPageType="{x:Type views:GitHubAuthPage}"
+                                       Icon="{ui:SymbolIcon Symbol=BranchFork24}" />
+            </ui:NavigationView.MenuItems>
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem Content="Logs"
+                                       TargetPageType="{x:Type views:LogsPage}"
+                                       Icon="{ui:SymbolIcon Symbol=DocumentBulletList24}" />
+                <ui:NavigationViewItem Content="Settings"
+                                       TargetPageType="{x:Type views:SettingsPage}"
+                                       Icon="{ui:SymbolIcon Symbol=Settings24}" />
+            </ui:NavigationView.FooterMenuItems>
+        </ui:NavigationView>
+    </Grid>
+</ui:FluentWindow>

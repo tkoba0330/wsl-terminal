@@ -1,0 +1,1 @@
+https://github.com/tp-tkobayashi/N-AppStore.git 専用の開発環境を作成します WSLにubuntu24を追加してN-AppStoreの専用環境を作成してください

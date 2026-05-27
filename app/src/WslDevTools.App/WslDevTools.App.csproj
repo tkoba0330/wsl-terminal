@@ -1,0 +1,43 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\WslDevTools.Core\WslDevTools.Core.csproj" />
+    <ProjectReference Include="..\WslDevTools.Contracts\WslDevTools.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
+    <!--
+      DI コンテナだけ使う。Microsoft.Extensions.Hosting フルパッケージは Configuration /
+      Logging / FileProviders / Diagnostics 等 15+ DLL を引きずってくるが、本アプリは
+      DI と BackgroundService しか使っていないので、必要十分な DI 実装 +
+      Hosting.Abstractions (Core 側で参照) で BackgroundService を扱う構成にする。
+    -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.7" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Resources\tray.ico" />
+    <Resource Include="Resources\app.ico" />
+    <SplashScreen Include="Resources\splash.png" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Resources\app.ico</ApplicationIcon>
+    <!--
+      社内 (日本語環境) 専用配布のため、サテライトリソース言語を ja のみに限定する。
+      WPF / WPF-UI / その他依存パッケージが引きずってくる de/fr/es/it/... の言語フォルダを
+      publish 出力から除外し、配布サイズを削減する。他言語ロケールでは中立 (英語) リソースに
+      フォールバックする。
+    -->
+    <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>

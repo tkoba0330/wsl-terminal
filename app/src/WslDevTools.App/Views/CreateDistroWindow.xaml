@@ -1,0 +1,178 @@
+<ui:FluentWindow x:Class="WslDevTools.App.Views.CreateDistroWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:local="clr-namespace:WslDevTools.App.Views"
+                 mc:Ignorable="d"
+                 Title="Create Distro"
+                 Icon="pack://application:,,,/Resources/app.ico"
+                 Height="720"
+                 Width="780"
+                 ResizeMode="CanResize"
+                 ShowInTaskbar="False"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 WindowCornerPreference="Default"
+                 WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <local:InverseBoolConverter x:Key="InverseBool" />
+        <local:NullOrEmptyToCollapsedConverter x:Key="NullToCollapsed" />
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,0,0,2" />
+            <Setter Property="Opacity" Value="0.85" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="Create Distro" />
+
+        <Grid Grid.Row="1" Margin="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" /> <!-- Inputs -->
+                <RowDefinition Height="*"    /> <!-- Logs -->
+                <RowDefinition Height="Auto" /> <!-- Status / Buttons -->
+            </Grid.RowDefinitions>
+
+            <!-- Input section -->
+            <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,8,8">
+                        <TextBlock Text="Name (必須)" Style="{StaticResource FieldLabel}" />
+                        <ui:TextBox PlaceholderText="dev-myapp"
+                                    Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                    IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBool}}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="0" Grid.Column="1" Margin="8,0,0,8">
+                        <TextBlock Text="TargetSystem (必須)" Style="{StaticResource FieldLabel}" />
+                        <ui:TextBox PlaceholderText="MyApp"
+                                    Text="{Binding TargetSystem, UpdateSourceTrigger=PropertyChanged}"
+                                    IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBool}}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,0,8">
+                        <TextBlock Text="Purpose (必須)" Style="{StaticResource FieldLabel}" />
+                        <ui:TextBox PlaceholderText="このディストロでやりたいこと"
+                                    AcceptsReturn="True"
+                                    MinHeight="48"
+                                    MaxHeight="80"
+                                    TextWrapping="Wrap"
+                                    VerticalScrollBarVisibility="Auto"
+                                    Text="{Binding Purpose, UpdateSourceTrigger=PropertyChanged}"
+                                    IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBool}}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,8,8">
+                        <TextBlock Text="Repository (任意)" Style="{StaticResource FieldLabel}" />
+                        <ui:TextBox PlaceholderText="https://github.com/example/repo.git"
+                                    Text="{Binding Repository, UpdateSourceTrigger=PropertyChanged}"
+                                    IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBool}}" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Margin="0,6,0,0"
+                           Opacity="0.65"
+                           FontSize="11"
+                           FontStyle="Italic"
+                           TextWrapping="Wrap"
+                           Text="ポートは distro 内で wsldev-port を呼んだタイミングで動的に払い出されます (.port-allocations.json 管理)。ここでの事前指定は不要です。" />
+
+                <TextBlock Margin="0,6,0,0"
+                           Foreground="#FF6B6B"
+                           Text="{Binding ValidationError}"
+                           Visibility="{Binding ValidationError, Converter={StaticResource NullToCollapsed}}" />
+            </StackPanel>
+
+            <!-- Log section -->
+            <Grid Grid.Row="1" Margin="0,8,0,8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <ui:TextBlock Grid.Row="0"
+                              Text="Log"
+                              FontTypography="Subtitle"
+                              Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                              Margin="0,0,0,4" />
+                <TextBox Grid.Row="1"
+                         x:Name="LogTextBox"
+                         IsReadOnly="True"
+                         IsReadOnlyCaretVisible="True"
+                         AcceptsReturn="True"
+                         TextWrapping="NoWrap"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto"
+                         Background="{DynamicResource ControlFillColorTertiaryBrush}"
+                         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                         BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                         BorderThickness="1"
+                         Padding="8,6"
+                         FontFamily="Consolas, Cascadia Code, Courier New"
+                         FontSize="12"
+                         Text="{Binding LogText, Mode=OneWay}" />
+            </Grid>
+
+            <!-- Buttons / status -->
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <ui:ProgressRing Grid.Column="0"
+                                 IsIndeterminate="{Binding IsRunning}"
+                                 Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"
+                                 Width="24" Height="24"
+                                 Margin="0,0,12,0" />
+
+                <ui:TextBlock Grid.Column="1"
+                              VerticalAlignment="Center"
+                              FontFamily="Consolas, Cascadia Code"
+                              FontSize="12"
+                              Text="{Binding StatusText}" />
+
+                <ui:Button Grid.Column="2"
+                           Margin="0,0,8,0"
+                           Appearance="Caution"
+                           Content="Stop"
+                           Command="{Binding CancelRunCommand}"
+                           IsEnabled="{Binding IsRunning}" />
+
+                <ui:Button Grid.Column="3"
+                           Margin="0,0,8,0"
+                           Appearance="Secondary"
+                           Content="Close"
+                           x:Name="CloseButton"
+                           Click="CloseButton_Click" />
+
+                <ui:Button Grid.Column="4"
+                           Appearance="Primary"
+                           Icon="{ui:SymbolIcon Symbol=Play24}"
+                           Content="Create"
+                           Command="{Binding CreateCommand}" />
+            </Grid>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

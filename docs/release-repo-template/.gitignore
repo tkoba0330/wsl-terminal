@@ -1,0 +1,32 @@
+# =============================================================================
+# Release repo 用 .gitignore
+# このファイルは Publish-AppRelease.ps1 で release repo の初期化時にも使う雛形。
+# release repo は「成果物バイナリと scripts/ を一塊にして配るだけ」の repo なので、
+# 通常の dev artifact (bin/, obj/, log, cache 等) は混入しないが念のため除外する。
+# =============================================================================
+
+# 配布対象に含めない機械ローカル状態
+scripts/.cache/
+scripts/.port-allocations.json
+scripts/.port-allocations.json.lock
+scripts/.port-allocations.json.tmp
+scripts/.gh-tokens.state.json
+scripts/.tmp-*
+scripts/*.tmp
+
+# 万一 source artifact が混入したら除外
+**/bin/
+**/obj/
+*.pdb
+*.user
+
+# OS / Editor
+Thumbs.db
+.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# WSL 関連の巨大ファイル
+*.vhdx
+*.vhd
